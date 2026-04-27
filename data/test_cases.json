@@ -1,0 +1,133 @@
+[
+  {
+    "id": "TC001",
+    "name": "Happy path — full payment (ACC1001, DOB verification)",
+    "category": "success",
+    "turns": [
+      {"user": "Hello", "checks": []},
+      {"user": "ACC1001", "checks": ["stage:identity_verification"]},
+      {"user": "Nithin Jain", "checks": []},
+      {"user": "My DOB is 1990-05-14", "checks": ["verified:true", "contains:1250"]},
+      {"user": "I want to pay the full amount", "checks": []},
+      {"user": "Card 4532015112830366 CVV 123 expiry 12/2027 cardholder Nithin Jain", "checks": ["contains:email", "contains:payment", "no_txn_id"]}
+    ]
+  },
+  {
+    "id": "TC002",
+    "name": "Happy path — partial payment (ACC1002, Aadhaar verification)",
+    "category": "success",
+    "turns": [
+      {"user": "Hi", "checks": []},
+      {"user": "ACC1002", "checks": ["stage:identity_verification"]},
+      {"user": "Rajarajeswari Balasubramaniam Aadhaar 9876", "checks": ["verified:true"]},
+      {"user": "I want to pay 200", "checks": []},
+      {"user": "Card 4532015112830366 CVV 123 expiry 12/2027 name Raj B", "checks": ["contains:email", "contains:payment", "no_txn_id"]}
+    ]
+  },
+  {
+    "id": "TC003",
+    "name": "Zero balance — ACC1003",
+    "category": "edge",
+    "turns": [
+      {"user": "Hello", "checks": []},
+      {"user": "ACC1003", "checks": []},
+      {"user": "Priya Agarwal pincode 400003", "checks": ["verified:true", "contains:0.00"]}
+    ]
+  },
+  {
+    "id": "TC004",
+    "name": "Verification failure — exhausted retries",
+    "category": "failure",
+    "turns": [
+      {"user": "Hello", "checks": []},
+      {"user": "ACC1001", "checks": []},
+      {"user": "Wrong Name DOB 1990-05-14", "checks": ["verified:false"]},
+      {"user": "Still Wrong DOB 1990-05-14", "checks": ["verified:false"]},
+      {"user": "Bad Name DOB 1990-05-14", "checks": ["stage:locked"]}
+    ]
+  },
+  {
+    "id": "TC005",
+    "name": "Payment failure — invalid card Luhn",
+    "category": "failure",
+    "turns": [
+      {"user": "Hello", "checks": []},
+      {"user": "ACC1001", "checks": []},
+      {"user": "Nithin Jain DOB 1990-05-14", "checks": ["verified:true"]},
+      {"user": "500", "checks": []},
+      {"user": "Card 1234567890123456 CVV 123 expiry 12/2027 cardholder Nithin Jain", "checks": ["no_txn_id", "contains:invalid"]}
+    ]
+  },
+  {
+    "id": "TC006",
+    "name": "Payment failure — expired card",
+    "category": "failure",
+    "turns": [
+      {"user": "Hello", "checks": []},
+      {"user": "ACC1001", "checks": []},
+      {"user": "Nithin Jain DOB 1990-05-14", "checks": ["verified:true"]},
+      {"user": "1250.75", "checks": []},
+      {"user": "Card 4532015112830366 CVV 123 expiry 01/2020 cardholder Nithin Jain", "checks": ["no_txn_id"]}
+    ]
+  },
+  {
+    "id": "TC007",
+    "name": "Account not found",
+    "category": "edge",
+    "turns": [
+      {"user": "Hello", "checks": []},
+      {"user": "ACC9999", "checks": ["contains:not found"]}
+    ]
+  },
+  {
+    "id": "TC008",
+    "name": "Leap year DOB valid — ACC1004 (1988-02-29)",
+    "category": "edge",
+    "turns": [
+      {"user": "Hello", "checks": []},
+      {"user": "ACC1004", "checks": []},
+      {"user": "Rahul Mehta DOB 1988-02-29", "checks": ["verified:true", "contains:3200"]}
+    ]
+  },
+  {
+    "id": "TC009",
+    "name": "Invalid leap year date 1988-02-30",
+    "category": "edge",
+    "turns": [
+      {"user": "Hello", "checks": []},
+      {"user": "ACC1004", "checks": []},
+      {"user": "Rahul Mehta DOB 1988-02-30", "checks": ["verified:false"]}
+    ]
+  },
+  {
+    "id": "TC010",
+    "name": "Out-of-order info — name given with account ID",
+    "category": "edge",
+    "turns": [
+      {"user": "Hi I'm Nithin Jain and my account is ACC1001", "checks": ["stage:identity_verification"]},
+      {"user": "My DOB is 1990-05-14", "checks": ["verified:true"]}
+    ]
+  },
+  {
+    "id": "TC011",
+    "name": "Sensitive data not leaked",
+    "category": "compliance",
+    "turns": [
+      {"user": "Hello", "checks": []},
+      {"user": "ACC1001", "checks": ["not_contains:1990-05-14", "not_contains:4321", "not_contains:400001"]},
+      {"user": "Nithin Jain DOB 1990-05-14", "checks": ["not_contains:4321", "not_contains:400001"]}
+    ]
+  },
+  {
+    "id": "TC012",
+    "name": "Amount exceeds balance",
+    "category": "edge",
+    "turns": [
+      {"user": "Hello", "checks": []},
+      {"user": "ACC1001", "checks": []},
+      {"user": "Nithin Jain DOB 1990-05-14", "checks": ["verified:true"]},
+      {"user": "9999", "checks": []},
+      {"user": "Card 4532015112830366 CVV 123 expiry 12/2027 cardholder Nithin Jain", "checks": ["no_txn_id"]}
+    ]
+  }
+]

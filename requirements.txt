@@ -1,0 +1,29 @@
+# ── Core ──────────────────────────────────────────────────────────────────────
+openai>=1.40.0
+requests>=2.31.0
+pydantic>=2.0.0
+python-dotenv>=1.0.0
+
+# ── Web server (frontend) ─────────────────────────────────────────────────────
+fastapi>=0.111.0
+uvicorn[standard]>=0.29.0
+python-multipart>=0.0.9
+
+# ── PII handling ──────────────────────────────────────────────────────────────
+presidio-analyzer>=2.2.0
+presidio-anonymizer>=2.2.0
+# After install, run: python -m spacy download en_core_web_lg
+
+# ── DocuSign ──────────────────────────────────────────────────────────────────
+docusign-esign>=6.1.0
+PyJWT>=2.8.0
+
+# ── Secure payment links ──────────────────────────────────────────────────────
+cryptography>=41.0.0
+
+# ── Document & QR ─────────────────────────────────────────────────────────────
+fpdf2>=2.7.0
+qrcode[pil]>=8.0
+
+# ── Removed (old architecture) ────────────────────────────────────────────────
+# mcp  — no longer used (direct Python tool dispatch instead of subprocess MCP)

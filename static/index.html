@@ -1,0 +1,893 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PayCollect — AI Payment Agent</title>
+  <style>
+    /* ── Reset & tokens ───────────────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --c-bg:        #080d18;
+      --c-surface:   #0f172a;
+      --c-card:      #1a2440;
+      --c-border:    #1e2d48;
+      --c-border-hi: #334d72;
+      --c-blue:      #3b82f6;
+      --c-blue-d:    #2563eb;
+      --c-green:     #10b981;
+      --c-amber:     #f59e0b;
+      --c-red:       #ef4444;
+      --c-text:      #e2e8f0;
+      --c-text-2:    #94a3b8;
+      --c-text-3:    #475569;
+      --c-user-bub:  #1d4ed8;
+      --r-bubble:    14px;
+      --shadow:      0 4px 24px rgba(0,0,0,.45);
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--c-bg);
+      color: var(--c-text);
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* ── Scrollbar ─────────────────────────────────────────────────────────── */
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--c-border); border-radius: 4px; }
+
+    /* ── Header ────────────────────────────────────────────────────────────── */
+    .hd {
+      display: flex; align-items: center; justify-content: space-between;
+      height: 60px; padding: 0 24px;
+      background: var(--c-surface);
+      border-bottom: 1px solid var(--c-border);
+      flex-shrink: 0; z-index: 10;
+    }
+
+    .hd-logo { display: flex; align-items: center; gap: 11px; }
+
+    .hd-icon {
+      width: 36px; height: 36px; border-radius: 10px;
+      background: linear-gradient(135deg, #3b82f6 0%, #7c3aed 100%);
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 0 16px rgba(59,130,246,.35);
+    }
+
+    .hd-name {
+      font-size: 17px; font-weight: 700; letter-spacing: -.3px;
+      background: linear-gradient(135deg, #60a5fa, #a78bfa);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+
+    .hd-sub { font-size: 11px; color: var(--c-text-3); margin-top: 1px; }
+
+    .hd-right { display: flex; align-items: center; gap: 10px; }
+
+    .pill {
+      display: flex; align-items: center; gap: 6px;
+      padding: 5px 13px; border-radius: 20px;
+      border: 1px solid var(--c-border);
+      background: transparent; color: var(--c-text-2);
+      font-size: 12px; font-weight: 500; cursor: pointer;
+      transition: border-color .2s, color .2s;
+    }
+    .pill:hover { border-color: var(--c-blue); color: var(--c-blue); }
+    .pill svg { flex-shrink: 0; }
+
+    /* ── Stage rail ────────────────────────────────────────────────────────── */
+    .rail {
+      display: flex; align-items: center;
+      height: 50px; padding: 0 28px; gap: 0;
+      background: var(--c-surface);
+      border-bottom: 1px solid var(--c-border);
+      flex-shrink: 0; overflow-x: auto;
+    }
+
+    .rail-step { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+
+    .rail-dot {
+      width: 26px; height: 26px; border-radius: 50%;
+      border: 2px solid var(--c-border);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 10px; font-weight: 700; color: var(--c-text-3);
+      background: var(--c-card);
+      transition: all .3s;
+    }
+    .rail-dot.active {
+      border-color: var(--c-blue); color: var(--c-blue);
+      box-shadow: 0 0 0 3px rgba(59,130,246,.12);
+    }
+    .rail-dot.done {
+      border-color: var(--c-green); background: var(--c-green);
+      color: #fff;
+    }
+
+    .rail-label { font-size: 12px; color: var(--c-text-3); transition: color .3s; }
+    .rail-label.active { color: var(--c-blue); font-weight: 600; }
+    .rail-label.done  { color: var(--c-green); }
+
+    .rail-line {
+      width: 48px; height: 2px; flex-shrink: 0; margin: 0 8px;
+      background: var(--c-border); border-radius: 2px;
+      transition: background .3s;
+    }
+    .rail-line.done   { background: var(--c-green); }
+    .rail-line.active { background: linear-gradient(90deg, var(--c-green), var(--c-blue)); }
+
+    /* ── Body split ────────────────────────────────────────────────────────── */
+    .body { display: flex; flex: 1; overflow: hidden; }
+
+    /* ── Sidebar ───────────────────────────────────────────────────────────── */
+    .sb {
+      width: 268px; flex-shrink: 0;
+      background: var(--c-surface);
+      border-right: 1px solid var(--c-border);
+      display: flex; flex-direction: column;
+      overflow-y: auto;
+    }
+
+    .sb-section { padding: 18px 20px; border-bottom: 1px solid var(--c-border); }
+
+    .sb-title {
+      font-size: 10px; font-weight: 700;
+      text-transform: uppercase; letter-spacing: .1em;
+      color: var(--c-text-3); margin-bottom: 14px;
+    }
+
+    .sb-row {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 10px;
+    }
+    .sb-row:last-child { margin-bottom: 0; }
+
+    .sb-key { font-size: 12px; color: var(--c-text-3); }
+
+    .sb-val { font-size: 12px; font-weight: 500; color: var(--c-text-2); }
+    .sb-val.green { color: var(--c-green); }
+    .sb-val.blue  { color: var(--c-blue);  }
+    .sb-val.red   { color: var(--c-red);   }
+
+    .badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 2px 9px; border-radius: 20px;
+      font-size: 11px; font-weight: 600;
+    }
+    .badge.live   { background: rgba(59,130,246,.14); color: var(--c-blue);  }
+    .badge.paid   { background: rgba(16,185,129,.14); color: var(--c-green); }
+    .badge.locked { background: rgba(239,68,68,.14);  color: var(--c-red);   }
+
+    .badge-dot {
+      width: 5px; height: 5px; border-radius: 50%;
+      background: currentColor;
+      animation: pulse 2s ease infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: .4; }
+    }
+
+    .balance-card {
+      background: linear-gradient(135deg,
+        rgba(59,130,246,.1) 0%,
+        rgba(124,58,237,.1) 100%);
+      border: 1px solid rgba(59,130,246,.2);
+      border-radius: 12px; padding: 16px; text-align: center;
+    }
+
+    .balance-label { font-size: 11px; color: var(--c-text-3); margin-bottom: 6px; }
+
+    .balance-amt {
+      font-size: 26px; font-weight: 800; letter-spacing: -.5px;
+      color: var(--c-text);
+      transition: filter .4s;
+    }
+    .balance-amt.blur { filter: blur(10px); user-select: none; }
+
+    /* Quick-fill chips */
+    .chip-grid { display: flex; flex-direction: column; gap: 7px; }
+
+    .chip {
+      background: var(--c-card); border: 1px solid var(--c-border);
+      border-radius: 9px; padding: 9px 12px;
+      cursor: pointer; transition: border-color .2s, background .2s;
+    }
+    .chip:hover { border-color: var(--c-blue); background: rgba(59,130,246,.06); }
+
+    .chip-id { font-size: 12px; font-weight: 700; color: var(--c-blue); }
+    .chip-info { font-size: 11px; color: var(--c-text-3); margin-top: 2px; }
+
+    /* ── Chat ──────────────────────────────────────────────────────────────── */
+    .chat { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+
+    .msgs {
+      flex: 1; overflow-y: auto;
+      padding: 24px 24px 8px;
+      display: flex; flex-direction: column; gap: 18px;
+    }
+
+    /* Welcome splash */
+    .splash {
+      flex: 1; display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      gap: 14px; text-align: center; padding: 40px;
+      animation: fadein .5s ease;
+    }
+
+    .splash-icon {
+      width: 68px; height: 68px; border-radius: 18px;
+      background: linear-gradient(135deg,rgba(59,130,246,.15),rgba(124,58,237,.15));
+      border: 1px solid rgba(59,130,246,.25);
+      display: flex; align-items: center; justify-content: center; font-size: 30px;
+    }
+
+    .splash-title { font-size: 20px; font-weight: 700; }
+    .splash-sub { font-size: 13px; color: var(--c-text-3); max-width: 340px; line-height: 1.6; }
+
+    /* Message groups */
+    .msg-group {
+      display: flex; gap: 10px;
+      max-width: 78%;
+      animation: fadein .25s ease;
+    }
+
+    @keyframes fadein {
+      from { opacity: 0; transform: translateY(6px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .msg-group.agent { align-self: flex-start; }
+    .msg-group.user  { align-self: flex-end; flex-direction: row-reverse; }
+
+    .av {
+      width: 32px; height: 32px; border-radius: 9px;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0; margin-top: 2px;
+    }
+
+    .av-agent {
+      background: linear-gradient(135deg, #3b82f6, #7c3aed);
+      box-shadow: 0 2px 8px rgba(59,130,246,.3);
+    }
+
+    .av-user {
+      background: var(--c-card);
+      border: 1px solid var(--c-border);
+      color: var(--c-text-3);
+    }
+
+    .bubble-col { display: flex; flex-direction: column; gap: 3px; }
+
+    .bubble-sender {
+      font-size: 10px; color: var(--c-text-3);
+      padding: 0 3px;
+    }
+    .msg-group.user .bubble-sender { text-align: right; }
+
+    .bubble {
+      padding: 10px 14px;
+      font-size: 13.5px; line-height: 1.65;
+      white-space: pre-wrap; word-break: break-word;
+      border-radius: var(--r-bubble);
+    }
+
+    .agent .bubble {
+      background: var(--c-card);
+      border: 1px solid var(--c-border);
+      border-top-left-radius: 3px;
+      color: var(--c-text);
+    }
+
+    .user .bubble {
+      background: var(--c-user-bub);
+      border-top-right-radius: 3px;
+      color: #fff;
+    }
+
+    .bubble-time {
+      font-size: 10px; color: var(--c-text-3);
+      padding: 0 3px;
+    }
+    .msg-group.user .bubble-time { text-align: right; }
+
+    /* Typing indicator */
+    .typing {
+      display: flex; gap: 10px; align-items: center;
+      padding: 0 24px 4px;
+      visibility: hidden;
+    }
+    .typing.show { visibility: visible; animation: fadein .2s ease; }
+
+    .typing-dots {
+      background: var(--c-card);
+      border: 1px solid var(--c-border);
+      border-radius: var(--r-bubble); border-top-left-radius: 3px;
+      padding: 11px 14px;
+      display: flex; gap: 4px; align-items: center;
+    }
+
+    .td {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: var(--c-text-3);
+      animation: bounce 1.3s ease infinite;
+    }
+    .td:nth-child(2) { animation-delay: .18s; }
+    .td:nth-child(3) { animation-delay: .36s; }
+
+    @keyframes bounce {
+      0%, 60%, 100% { transform: translateY(0); opacity: .5; }
+      30%            { transform: translateY(-5px); opacity: 1; }
+    }
+
+    /* Input bar */
+    .input-bar {
+      padding: 14px 20px 16px;
+      background: var(--c-surface);
+      border-top: 1px solid var(--c-border);
+      flex-shrink: 0;
+    }
+
+    .input-row { display: flex; gap: 10px; align-items: flex-end; }
+
+    textarea {
+      flex: 1; background: var(--c-card);
+      border: 1px solid var(--c-border);
+      border-radius: 12px;
+      padding: 11px 15px;
+      color: var(--c-text); font-family: inherit; font-size: 13.5px;
+      line-height: 1.5; resize: none; outline: none;
+      min-height: 46px; max-height: 120px;
+      transition: border-color .2s;
+    }
+    textarea:focus { border-color: var(--c-blue); }
+    textarea::placeholder { color: var(--c-text-3); }
+
+    .send {
+      width: 46px; height: 46px; flex-shrink: 0;
+      border-radius: 12px;
+      background: var(--c-blue);
+      border: none; cursor: pointer; color: #fff;
+      display: flex; align-items: center; justify-content: center;
+      transition: background .2s, transform .15s, opacity .2s;
+    }
+    .send:hover:not(:disabled) { background: var(--c-blue-d); transform: scale(1.06); }
+    .send:disabled { opacity: .4; cursor: default; transform: none; }
+
+    .input-hint {
+      font-size: 10.5px; color: var(--c-text-3);
+      text-align: center; margin-top: 7px;
+    }
+
+    /* System notice (session reset, etc.) */
+    .sys-notice {
+      align-self: center;
+      display: flex; align-items: center; gap: 7px;
+      padding: 6px 14px; border-radius: 20px;
+      background: rgba(245,158,11,.1);
+      border: 1px solid rgba(245,158,11,.25);
+      font-size: 11.5px; color: var(--c-amber);
+      animation: fadein .3s ease;
+    }
+
+    /* Divider label */
+    .day-divider {
+      text-align: center; font-size: 10.5px;
+      color: var(--c-text-3); margin: 4px 0;
+      position: relative;
+    }
+    .day-divider::before, .day-divider::after {
+      content: ''; display: inline-block;
+      width: 60px; height: 1px;
+      background: var(--c-border);
+      vertical-align: middle; margin: 0 8px;
+    }
+
+    /* ── Responsive ────────────────────────────────────────────────────────── */
+    @media (max-width: 720px) {
+      .sb { display: none; }
+      .msg-group { max-width: 92%; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ══ Header ══════════════════════════════════════════════════════════════ -->
+<header class="hd">
+  <div class="hd-logo">
+    <div class="hd-icon">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none"
+           stroke="white" stroke-width="2.2" stroke-linecap="round">
+        <rect x="1" y="4" width="22" height="16" rx="3"/>
+        <line x1="1" y1="10" x2="23" y2="10"/>
+      </svg>
+    </div>
+    <div>
+      <div class="hd-name">PayCollect</div>
+      <div class="hd-sub">AI Payment Agent</div>
+    </div>
+  </div>
+  <div class="hd-right">
+    <span class="badge live" id="sessionBadge">
+      <span class="badge-dot"></span>Live
+    </span>
+    <button class="pill" onclick="resetSession()">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none"
+           stroke="currentColor" stroke-width="2.2">
+        <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+        <path d="M3 3v5h5"/>
+      </svg>
+      New Session
+    </button>
+  </div>
+</header>
+
+<!-- ══ Stage rail ═══════════════════════════════════════════════════════════ -->
+<div class="rail">
+  <div class="rail-step">
+    <div class="rail-dot active" id="dot0">1</div>
+    <div class="rail-label active" id="lbl0">Greeting</div>
+  </div>
+  <div class="rail-line" id="ln0"></div>
+  <div class="rail-step">
+    <div class="rail-dot" id="dot1">2</div>
+    <div class="rail-label" id="lbl1">Verification</div>
+  </div>
+  <div class="rail-line" id="ln1"></div>
+  <div class="rail-step">
+    <div class="rail-dot" id="dot2">3</div>
+    <div class="rail-label" id="lbl2">Payment</div>
+  </div>
+  <div class="rail-line" id="ln2"></div>
+  <div class="rail-step">
+    <div class="rail-dot" id="dot3">4</div>
+    <div class="rail-label" id="lbl3">Complete</div>
+  </div>
+</div>
+
+<!-- ══ Body ════════════════════════════════════════════════════════════════ -->
+<div class="body">
+
+  <!-- Sidebar -->
+  <aside class="sb">
+    <div class="sb-section">
+      <div class="sb-title">Session</div>
+      <div class="sb-row">
+        <span class="sb-key">Status</span>
+        <span class="badge live" id="sbBadge"><span class="badge-dot"></span>Active</span>
+      </div>
+      <div class="sb-row">
+        <span class="sb-key">Stage</span>
+        <span class="sb-val" id="sbStage">Greeting</span>
+      </div>
+      <div class="sb-row">
+        <span class="sb-key">Account</span>
+        <span class="sb-val blue" id="sbAccount">—</span>
+      </div>
+      <div class="sb-row">
+        <span class="sb-key">Identity</span>
+        <span class="sb-val" id="sbVerified">Pending</span>
+      </div>
+    </div>
+
+    <div class="sb-section">
+      <div class="sb-title">Outstanding Balance</div>
+      <div class="balance-card">
+        <div class="balance-label" id="balanceLabel">Amount Due</div>
+        <div class="balance-amt blur" id="sbBalance">Rs. 0.00</div>
+        <div id="pendingRow" style="display:none;margin-top:10px;padding:6px 10px;
+             background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.3);
+             border-radius:7px;font-size:11px;color:#f59e0b;text-align:center;">
+          <span id="pendingAmt"></span> pending confirmation
+        </div>
+      </div>
+    </div>
+
+    <div class="sb-section">
+      <div class="sb-title">Quick Fill</div>
+      <div class="chip-grid">
+        <div class="chip" onclick="fill('ACC1001')">
+          <div class="chip-id">ACC1001</div>
+          <div class="chip-info">Nithin Jain &nbsp;·&nbsp; Rs. 1,250.75</div>
+        </div>
+        <div class="chip" onclick="fill('ACC1002')">
+          <div class="chip-id">ACC1002</div>
+          <div class="chip-info">Rajarajeswari B. &nbsp;·&nbsp; Rs. 540.00</div>
+        </div>
+        <div class="chip" onclick="fill('ACC1004')">
+          <div class="chip-id">ACC1004</div>
+          <div class="chip-info">Rahul Mehta &nbsp;·&nbsp; Rs. 3,200.50</div>
+        </div>
+        <div class="chip" onclick="fill('4532015112830366')">
+          <div class="chip-id">Test Card</div>
+          <div class="chip-info">4532…0366 &nbsp;·&nbsp; CVV 123 &nbsp;·&nbsp; 12/2027</div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Chat -->
+  <div class="chat">
+    <div class="msgs" id="msgs">
+      <div class="splash" id="splash">
+        <div class="splash-icon">💳</div>
+        <div class="splash-title">Payment Collection Agent</div>
+        <div class="splash-sub">
+          Secure, conversational payment collection powered by AI.<br>Starting your session…
+        </div>
+      </div>
+    </div>
+
+    <!-- Typing dots -->
+    <div class="typing" id="typing">
+      <div class="av av-agent">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
+             stroke="white" stroke-width="2">
+          <circle cx="12" cy="8" r="4"/>
+          <path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/>
+        </svg>
+      </div>
+      <div class="typing-dots">
+        <div class="td"></div><div class="td"></div><div class="td"></div>
+      </div>
+    </div>
+
+    <!-- Input -->
+    <div class="input-bar">
+      <div class="input-row">
+        <textarea id="inp" placeholder="Type your message…" rows="1"
+          onkeydown="onKey(event)" oninput="resize(this)"></textarea>
+        <button class="send" id="sendBtn" onclick="send()">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none"
+               stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <line x1="22" y1="2" x2="11" y2="13"/>
+            <polygon points="22 2 15 22 11 13 2 9 22 2"/>
+          </svg>
+        </button>
+      </div>
+      <div class="input-hint">Enter to send &nbsp;·&nbsp; Shift + Enter for new line</div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ══ Script ═══════════════════════════════════════════════════════════════ -->
+<script>
+  const msgsEl  = document.getElementById('msgs');
+  const inpEl   = document.getElementById('inp');
+  const sendBtn = document.getElementById('sendBtn');
+  const typingEl = document.getElementById('typing');
+  let busy = false;
+
+  // Session ID stored in localStorage — no cookies needed
+  let SESSION_ID = localStorage.getItem('paycollect_sid') || null;
+
+  function saveSession(sid) {
+    SESSION_ID = sid;
+    if (sid) localStorage.setItem('paycollect_sid', sid);
+    else localStorage.removeItem('paycollect_sid');
+  }
+
+  // ── Payment confirmation poller ───────────────────────────────────────────
+  let _pollTimer = null;
+
+  function startPolling() {
+    if (_pollTimer) return;  // already running
+    _pollTimer = setInterval(async () => {
+      if (!SESSION_ID) return stopPolling();
+      try {
+        const r = await fetch('/api/state', { headers: sessionHeaders() });
+        if (!r.ok) { if (r.status === 404) stopPolling(); return; }
+        const d = await r.json();
+        const s = d.state;
+        if (!s) return;
+        updateRail(s.stage);
+        updateSidebar(s);
+        if (s.stage === 'completed' || s.stage === 'closed' || s.stage === 'locked') {
+          stopPolling();
+          // Fetch the agent's completion message
+          if (s.stage === 'completed') {
+            try {
+              const cr = await fetch('/api/chat', {
+                method: 'POST',
+                headers: sessionHeaders(),
+                body: JSON.stringify({ message: '__PAYMENT_CONFIRMED__' }),
+              });
+              const cd = await cr.json();
+              if (cd.message) appendMsg(cd.message, 'agent');
+              updateRail(cd.state?.stage ?? s.stage);
+              updateSidebar(cd.state ?? s);
+            } catch (_) {}
+          }
+        }
+      } catch (_) {}
+    }, 3000);
+  }
+
+  function stopPolling() {
+    if (_pollTimer) { clearInterval(_pollTimer); _pollTimer = null; }
+  }
+
+  function sessionHeaders() {
+    const h = { 'Content-Type': 'application/json' };
+    if (SESSION_ID) h['X-Session-Id'] = SESSION_ID;
+    return h;
+  }
+
+  // ── Stage config ──────────────────────────────────────────────────────────
+  const STAGE_IDX = {
+    greeting: 0,
+    identity_verification: 1,
+    payment: 2,
+    completed: 3,
+    closed: 3,
+    locked: 1,
+  };
+
+  // ── Helpers ───────────────────────────────────────────────────────────────
+  function esc(s) {
+    return String(s)
+      .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+      .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  function now() {
+    return new Date().toLocaleTimeString([], { hour:'2-digit', minute:'2-digit' });
+  }
+
+  function resize(el) {
+    el.style.height = 'auto';
+    el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+  }
+
+  function scrollBot() {
+    msgsEl.scrollTo({ top: msgsEl.scrollHeight, behavior: 'smooth' });
+  }
+
+  function fill(text) {
+    inpEl.value = text;
+    inpEl.focus();
+    resize(inpEl);
+  }
+
+  // ── System notice (session reset) ────────────────────────────────────────
+  function appendNotice(text) {
+    const n = document.createElement('div');
+    n.className = 'sys-notice';
+    n.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none"
+        stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/>
+        <line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+        </svg>${esc(text)}`;
+    msgsEl.appendChild(n);
+    scrollBot();
+  }
+
+  // ── Message rendering ─────────────────────────────────────────────────────
+  function appendMsg(text, who) {
+    const splash = document.getElementById('splash');
+    if (splash) splash.remove();
+
+    const g = document.createElement('div');
+    g.className = `msg-group ${who}`;
+
+    const agentAv = `
+      <div class="av av-agent">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
+             stroke="white" stroke-width="2">
+          <circle cx="12" cy="8" r="4"/>
+          <path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/>
+        </svg>
+      </div>`;
+
+    const userAv = `
+      <div class="av av-user">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
+             stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="8" r="4"/>
+          <path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/>
+        </svg>
+      </div>`;
+
+    g.innerHTML = `
+      ${who === 'agent' ? agentAv : userAv}
+      <div class="bubble-col">
+        <div class="bubble-sender">${who === 'agent' ? 'PayCollect AI' : 'You'}</div>
+        <div class="bubble">${esc(text)}</div>
+        <div class="bubble-time">${now()}</div>
+      </div>`;
+
+    msgsEl.appendChild(g);
+    scrollBot();
+  }
+
+  // ── Stage rail update ─────────────────────────────────────────────────────
+  function updateRail(stage) {
+    const idx = STAGE_IDX[stage] ?? 0;
+    for (let i = 0; i < 4; i++) {
+      const dot = document.getElementById(`dot${i}`);
+      const lbl = document.getElementById(`lbl${i}`);
+      dot.className = 'rail-dot';
+      lbl.className = 'rail-label';
+      if (i < idx)       { dot.classList.add('done');   dot.textContent = '✓'; lbl.classList.add('done'); }
+      else if (i === idx) { dot.classList.add('active'); dot.textContent = i+1; lbl.classList.add('active'); }
+      else                { dot.textContent = i+1; }
+    }
+    for (let i = 0; i < 3; i++) {
+      const ln = document.getElementById(`ln${i}`);
+      ln.className = 'rail-line';
+      if (i+1 < idx)       ln.classList.add('done');
+      else if (i+1 === idx) ln.classList.add('active');
+    }
+  }
+
+  // ── Sidebar update ────────────────────────────────────────────────────────
+  function updateSidebar(state) {
+    if (!state) return;
+
+    const labelMap = {
+      greeting: 'Greeting',
+      identity_verification: 'Verification',
+      payment: 'Payment',
+      completed: 'Complete',
+      locked: 'Locked',
+      closed: 'Closed',
+    };
+
+    document.getElementById('sbStage').textContent =
+      labelMap[state.stage] ?? state.stage;
+
+    document.getElementById('sbAccount').textContent =
+      state.account_id ?? '—';
+
+    const ver = document.getElementById('sbVerified');
+    if (state.is_verified) {
+      ver.textContent = 'Verified ✓';
+      ver.className = 'sb-val green';
+    } else {
+      ver.textContent = 'Pending';
+      ver.className = 'sb-val';
+    }
+
+    if (state.balance != null) {
+      const bal = document.getElementById('sbBalance');
+      bal.textContent = 'Rs. ' +
+        Number(state.balance).toLocaleString('en-IN',
+          { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      bal.classList.remove('blur');
+    }
+
+    // Pending payment indicator
+    const pendingRow = document.getElementById('pendingRow');
+    const pendingAmtEl = document.getElementById('pendingAmt');
+    const balLabel = document.getElementById('balanceLabel');
+    if (state.pending_payment_amount != null) {
+      pendingAmtEl.textContent = 'Rs. ' +
+        Number(state.pending_payment_amount).toLocaleString('en-IN',
+          { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      pendingRow.style.display = 'block';
+      startPolling();
+    } else {
+      pendingRow.style.display = 'none';
+      stopPolling();
+    }
+    if (balLabel) {
+      balLabel.textContent = state.transaction_id ? 'Balance (at lookup)' : 'Amount Due';
+    }
+
+    const badge = document.getElementById('sbBadge');
+    const hBadge = document.getElementById('sessionBadge');
+    if (state.transaction_id) {
+      badge.className = 'badge paid';
+      badge.innerHTML = '<span class="badge-dot"></span>Paid';
+      hBadge.className = 'badge paid';
+      hBadge.innerHTML = '<span class="badge-dot"></span>Paid';
+    } else if (state.stage === 'locked') {
+      badge.className = 'badge locked';
+      badge.innerHTML = '<span class="badge-dot"></span>Locked';
+      hBadge.className = 'badge locked';
+      hBadge.innerHTML = '<span class="badge-dot"></span>Locked';
+    }
+  }
+
+  // ── Busy state ────────────────────────────────────────────────────────────
+  function setBusy(val) {
+    busy = val;
+    sendBtn.disabled = val;
+    inpEl.disabled = val;
+    typingEl.classList.toggle('show', val);
+    if (!val) scrollBot();
+  }
+
+  // ── API calls ─────────────────────────────────────────────────────────────
+  async function startSession() {
+    setBusy(true);
+    try {
+      const r = await fetch('/api/start', {
+        method: 'POST',
+        headers: sessionHeaders(),
+      });
+      const d = await r.json();
+      saveSession(d.session_id);
+      setBusy(false);
+      if (d.message) appendMsg(d.message, 'agent');
+      updateRail(d.state?.stage ?? 'greeting');
+      updateSidebar(d.state);
+    } catch {
+      setBusy(false);
+      appendMsg('Could not reach the agent server. Make sure it is running.', 'agent');
+    }
+  }
+
+  // ── Shared UI reset (used by resetSession + auto session-loss recovery) ──
+  function resetUI() {
+    msgsEl.innerHTML = '';
+    updateRail('greeting');
+    document.getElementById('sbStage').textContent = 'Greeting';
+    document.getElementById('sbAccount').textContent = '—';
+    const ver = document.getElementById('sbVerified');
+    ver.textContent = 'Pending'; ver.className = 'sb-val';
+    const bal = document.getElementById('sbBalance');
+    bal.textContent = 'Rs. 0.00'; bal.classList.add('blur');
+    const pr = document.getElementById('pendingRow');
+    if (pr) pr.style.display = 'none';
+    const bl = document.getElementById('balanceLabel');
+    if (bl) bl.textContent = 'Amount Due';
+    ['sbBadge','sessionBadge'].forEach(id => {
+      const el = document.getElementById(id);
+      el.className = 'badge live';
+      el.innerHTML = '<span class="badge-dot"></span>' + (id === 'sessionBadge' ? 'Live' : 'Active');
+    });
+  }
+
+  async function send() {
+    const text = inpEl.value.trim();
+    if (!text || busy) return;
+    inpEl.value = '';
+    resize(inpEl);
+    appendMsg(text, 'user');
+    setBusy(true);
+    try {
+      const r = await fetch('/api/chat', {
+        method: 'POST',
+        headers: sessionHeaders(),
+        body: JSON.stringify({ message: text }),
+      });
+      const d = await r.json();
+      saveSession(d.session_id);
+      setBusy(false);
+      if (d.session_reset) {
+        resetUI();
+        appendNotice('Session expired — previous progress was lost. Starting over.');
+      }
+      if (d.message) appendMsg(d.message, 'agent');
+      updateRail(d.state?.stage ?? 'greeting');
+      updateSidebar(d.state);
+    } catch {
+      setBusy(false);
+      appendMsg('Connection error. Please try again.', 'agent');
+    }
+  }
+
+  async function resetSession() {
+    stopPolling();
+    await fetch('/api/reset', { method:'POST', headers: sessionHeaders() });
+    saveSession(null);
+    resetUI();
+    await startSession();
+  }
+
+  function onKey(e) {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
+  }
+
+  // ── Boot ──────────────────────────────────────────────────────────────────
+  window.addEventListener('load', startSession);
+</script>
+</body>
+</html>

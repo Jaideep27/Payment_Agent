@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Confirm Payment</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: Arial, sans-serif;
+      background: #f1f5f9;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      padding: 16px;
+    }
+    .card {
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: 0 4px 24px rgba(0,0,0,.10);
+      padding: 40px 36px;
+      max-width: 440px;
+      width: 100%;
+    }
+    .logo { font-size: 22px; font-weight: bold; color: #2563eb; margin-bottom: 20px; }
+    h2 { color: #1e293b; font-size: 20px; margin-bottom: 6px; }
+    .subtitle { color: #64748b; font-size: 14px; margin-bottom: 24px; }
+    table { width: 100%; border-collapse: collapse; margin-bottom: 28px; }
+    td { padding: 10px 12px; border: 1px solid #e2e8f0; font-size: 14px; vertical-align: middle; }
+    td:first-child { font-weight: bold; color: #475569; background: #f8fafc; width: 44%; }
+    .amount-cell { font-size: 20px; font-weight: bold; color: #16a34a; }
+    .pay-btn {
+      width: 100%; background: #2563eb; color: #fff; border: none;
+      padding: 15px; border-radius: 8px; font-size: 16px; font-weight: bold;
+      cursor: pointer; transition: background .15s;
+    }
+    .pay-btn:hover:not(:disabled) { background: #1d4ed8; }
+    .pay-btn:disabled { background: #94a3b8; cursor: not-allowed; }
+    .loader {
+      display: none; text-align: center; padding: 10px 0;
+      color: #64748b; font-size: 14px;
+    }
+    .error-box {
+      display: none; background: #fef2f2; color: #dc2626;
+      border: 1px solid #fca5a5; border-radius: 6px;
+      padding: 12px 14px; margin-bottom: 16px; font-size: 14px;
+    }
+    .success-view { display: none; text-align: center; }
+    .success-icon { font-size: 52px; margin-bottom: 12px; }
+    .success-view h3 { color: #16a34a; font-size: 20px; margin-bottom: 8px; }
+    .success-view p  { color: #475569; font-size: 14px; margin-bottom: 16px; }
+    .txn-box {
+      background: #f0fdf4; border: 1px solid #bbf7d0;
+      border-radius: 6px; padding: 10px 14px;
+      font-family: monospace; font-size: 13px; color: #166534;
+      word-break: break-all; margin-bottom: 14px;
+    }
+    .note { font-size: 12px; color: #94a3b8; text-align: center; margin-top: 14px; }
+    .security-badge {
+      display: flex; align-items: center; justify-content: center;
+      gap: 6px; margin-top: 16px; font-size: 12px; color: #94a3b8;
+    }
+  </style>
+</head>
+<body>
+<div class="card">
+  <div class="logo">PayCollect</div>
+
+  <!-- Payment confirmation view -->
+  <div id="payment-view">
+    <h2>Confirm Payment</h2>
+    <p class="subtitle">Review your details and click Pay Now to complete.</p>
+
+    <div id="error-box" class="error-box"></div>
+
+    <table>
+      <tr><td>Account ID</td>    <td id="account-id">—</td></tr>
+      <tr><td>Account Holder</td><td id="recipient-name">—</td></tr>
+      <tr><td>Amount</td>        <td id="amount" class="amount-cell">—</td></tr>
+    </table>
+
+    <div id="loader" class="loader">Processing payment…</div>
+    <button id="pay-btn" class="pay-btn" onclick="confirmPayment()">Pay Now</button>
+
+    <div class="security-badge">
+      🔒 Secure &amp; encrypted · Link expires in 30 minutes
+    </div>
+  </div>
+
+  <!-- Success view (shown after payment) -->
+  <div id="success-view" class="success-view">
+    <div class="success-icon">✅</div>
+    <h3>Payment Successful!</h3>
+    <p>Your payment has been processed successfully.</p>
+    <div class="txn-box" id="txn-id"></div>
+    <p>A DocuSign confirmation and receipt have been sent to your email.</p>
+  </div>
+</div>
+
+<script>
+  // Extract HMAC-signed token from URL path  /pay/{token}
+  const token = window.location.pathname.replace(/^\/pay\//, '');
+
+  async function loadInfo() {
+    try {
+      const res = await fetch(`/api/payment-info/${token}`);
+      if (!res.ok) {
+        showError('This payment link is invalid or has expired. Please request a new one.');
+        document.getElementById('pay-btn').disabled = true;
+        return;
+      }
+      const d = await res.json();
+      document.getElementById('account-id').textContent     = d.account_id;
+      document.getElementById('recipient-name').textContent = d.recipient_name;
+      document.getElementById('amount').textContent         = '₹' + d.amount.toFixed(2);
+      document.getElementById('pay-btn').textContent        = `Pay Now  ₹${d.amount.toFixed(2)}`;
+    } catch {
+      showError('Failed to load payment details. Please refresh or request a new link.');
+    }
+  }
+
+  async function confirmPayment() {
+    const btn    = document.getElementById('pay-btn');
+    const loader = document.getElementById('loader');
+    btn.disabled = true;
+    loader.style.display = 'block';
+    document.getElementById('error-box').style.display = 'none';
+
+    try {
+      const res = await fetch(`/pay/${token}/confirm`, { method: 'POST' });
+      const d   = await res.json();
+      loader.style.display = 'none';
+
+      if (d.success) {
+        document.getElementById('payment-view').style.display = 'none';
+        document.getElementById('txn-id').textContent = 'Transaction ID: ' + d.transaction_id;
+        document.getElementById('success-view').style.display = 'block';
+      } else {
+        showError(errorMessage(d.error));
+        btn.disabled = false;
+      }
+    } catch {
+      loader.style.display = 'none';
+      showError('Network error. Please try again.');
+      btn.disabled = false;
+    }
+  }
+
+  function showError(msg) {
+    const el = document.getElementById('error-box');
+    el.textContent = msg;
+    el.style.display = 'block';
+  }
+
+  function errorMessage(code) {
+    const map = {
+      invalid_or_expired_link : 'This payment link is invalid or has expired.',
+      invalid_card            : 'Card number is invalid.',
+      invalid_cvv             : 'CVV is invalid.',
+      invalid_expiry          : 'Card has expired or expiry date is invalid.',
+      insufficient_balance    : 'Amount exceeds account balance.',
+      timeout                 : 'Payment service timed out. Please try again.',
+      network_error           : 'Could not reach the payment service. Please try again.',
+      payment_failed          : 'Payment failed. Please contact support.',
+    };
+    return map[code] || `Payment failed (${code}). Please contact support.`;
+  }
+
+  loadInfo();
+</script>
+</body>
+</html>
